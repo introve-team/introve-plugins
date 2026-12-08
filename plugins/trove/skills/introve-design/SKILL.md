@@ -1,0 +1,68 @@
+---
+name: introve-design
+description: Create and edit native editable design files directly on InTrove (introve.app/design) through the introve MCP server. Use when the user asks to design, draw, generate, or revise an editable design, UI screen, card, poster, layout, or layer in InTrove (for example, "用 InTrove MCP 给我生成可编辑设计稿" or "create an editable design in InTrove"), or asks to inspect, screenshot, undo, or export HTML from a design room. Not for publishing finished reports, HTML pages, PDFs, or spreadsheets as review cards — use trove-preview only when the user explicitly asks to publish, preview, share, or review an existing file.
+---
+
+# Design on InTrove
+
+Create and revise native editable `.fig` design files directly inside an authorized InTrove **design** room (`kind: "design"`). People open the saved design at `/design?room=...`, edit any layer directly, and see new agent versions appear live.
+
+## 1. Check room authorization first
+
+Call `list_authorized_rooms`. An InTrove OAuth connection is authorized for one room at a time.
+
+- Proceed only when an authorized room has `kind: "design"`.
+- If no room is authorized, or the authorized room is a `review` room (not `kind: "design"`), **stop and ask the user to connect or switch authorization**:
+  - Codex: `codex mcp login introve`
+  - Claude Code: `/mcp`
+  - On the InTrove consent page, choose **New design file** / **新建设计文件** (in personal space) or an existing **design** room (`kind: "design"`), then retry.
+- **Never** fake a native editable design by writing HTML, PDF, or images locally and uploading them with `publish_artifact` as a review card.
+
+## 2. Read current state before editing
+
+Call `get_metadata` with `roomId` to read the pages, variables, first page's layer tree (XML), and current `versionId`.
+
+- An empty design room returns `empty: true` and `versionId: null`.
+- Layers with a `key` attribute can be targeted as `"@key"` in `edit_design`.
+- When the user says "this", "the selected layer", or "here", call `get_selection` first (or pass `from: "room"` for another member's selection) instead of guessing by name; if nothing is selected, ask them to select a layer in `/design`.
+- When the user names a layer (for example "the pay button" or "the ¥28 price"), call `find_layers`; if multiple layers match, list them and ask.
+- A layer link's `node-id=12-34` maps to `nodeId: "12:34"`.
+- When returning to a design after user edits, call `get_changes` with the last `versionId` you know instead of re-reading the entire page.
+
+## 3. Write native editable layers with `edit_design`
+
+Call `edit_design` with:
+
+- `roomId`: the authorized design room ID.
+- `requestId`: a fresh UUID v4 for each distinct edit (reuse unchanged only to retry the exact same payload after a lost response).
+- `expectedVersionId`: the `versionId` from `get_metadata` (or `null` when the room is empty).
+- `operations` (and optional `styles`): declarative JSON operations applied atomically.
+
+Guidelines for clean, editable output:
+
+- Prefer one `render` operation per screen or artboard: a keyed top-level `FRAME` with nested auto-layout frames (`layout`: `direction`, `gap`, `padding`, `align`; a new auto-layout frame hugs its content unless given `width`, `height`, or `sizing`). Repeating `render` with the same `key` updates only differences, removes dropped keyed children, and preserves unkeyed layers a person added.
+- Use native `TEXT`, `FRAME`, shapes, and vector layers with descriptive names and stable `key`s so every part remains selectable and editable.
+- Put shared tokens in `styles`, `childDefaults`, or `variables` (with modes such as Light and Dark, bound via `"$name"`). Use `REPEAT` (`items` + `template` with `{field}`) for lists, `COMPONENT` + `INSTANCE` (overriding inner keys with `set`) for repeated elements, and `COMPONENT_SET` (`variant`, `componentProps`, `bind`, instance `properties`) for variants. `fill` and `stroke` support gradients; `effects` supports shadows and blurs.
+- Use `create_upload` **only** when the design genuinely needs an external raster image such as a photo or logo (PNG, JPEG, GIF, or WebP, up to 8 MB), then attach it in `edit_design` via `image: { asset: "<assetId>" }`. Do not call `create_upload` for pure UI/vector designs, and do not call `publish_artifact`.
+- Each `edit_design` call saves a new version visible in `/design` within seconds. Use `dryRun: true` to inspect changes without saving, or `undo_design` with a returned `versionId` to revert one version.
+
+## 4. Verify render and report
+
+1. Pass `screenshot: true` on `edit_design`, or call `get_screenshot`, and inspect the rendered PNG before finishing. Fix obvious overlap, clipping, contrast, or layout defects if seen.
+2. In your reply, include:
+   - the saved `versionId`,
+   - the private design room link (`/design?room=...` returned by `edit_design` / `get_metadata`), and
+   - what you verified in the rendered screenshot.
+
+## Exports and local `.fig` files
+
+- To export a page or layer as standalone HTML/CSS for code implementation, call `export_design_html`.
+- If the user asks for a **local `.fig` file**, distinguish the two clearly: the design saved in the room is already a native editable `.fig` file on InTrove, and the remote MCP server has **no** tool to download or export `.fig` bytes directly. Tell the user to open the returned `/design?room=...` link in their browser and download a local `.fig` copy from the design UI (`Shift + ⌘/Ctrl + S`; plain `⌘/Ctrl + S` saves a new cloud version in the room). Never claim MCP can export `.fig` directly.
+
+## Error handling and safety
+
+- `version-conflict`: re-read with `get_metadata` or `get_changes` and reapply on the latest `versionId`.
+- `design-locked`: someone is currently editing in `/design`; tell the user and wait until they save or close the editing tab.
+- `operation-failed` / `invalid-operations`: nothing was saved; fix the named operation or field and retry with a fresh `requestId`.
+- Authorization or scope error: ask the user to reconnect (`codex mcp login introve` in Codex; `/mcp` in Claude Code) and approve a design room.
+- Room links are private to room members. Never print access tokens, refresh tokens, upload tokens, or authorization codes.

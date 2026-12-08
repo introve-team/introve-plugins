@@ -1,18 +1,20 @@
 ---
 name: trove-preview
-description: Publish a deliverable to InTrove (introve.app) so the user can review and annotate it, and act on the comments people leave there. Use when a conversation writes or updates an HTML page or built site, a PDF, a spreadsheet (XLSX, CSV, TSV), slides, an image, a Markdown document, plain text or JSON the user should look at; when they ask to publish, preview, review, or pin an artifact on InTrove; or when they ask to apply, address or check the feedback or comments on it.
+description: Publish an existing deliverable to an InTrove (introve.app) review room for browser preview, sharing, and comments, and act on review feedback. Use ONLY when the user explicitly asks to publish, preview, share, pin, or review a finished file (HTML page, PDF, XLSX, CSV, TSV, image, Markdown, plain text, or JSON) in an InTrove review room, or asks to check, reply to, or address review comments. Not for creating or editing native editable design files on InTrove — use introve-design instead, and never publish HTML, PDF, or images to a review room as a substitute for a native editable design.
 ---
 
-# Publish to InTrove
+# Publish to InTrove (Review Rooms)
 
-InTrove is where the user reviews deliverables. A card in their room is how they read an HTML page, a PDF or a spreadsheet and leave comments; the people they share it with comment there too. The conversation itself is not the review.
+Use this skill only for publishing finished files into an InTrove **review** room for browser preview, sharing, and comments, or acting on comments people left there.
 
-The `introve` MCP server provides `list_authorized_rooms`, `create_upload`, `publish_artifact`, `list_feedback` and `reply_feedback`. The first call asks the user to sign in to introve.app in a browser and approve one room. The client renews access on its own; the connection ends only if it goes unused for 30 days or the user revokes it under 已授权 Agent / Authorized agents, and then the client asks them to approve again.
+For creating or editing native editable design files on InTrove, use the `introve-design` skill (`get_metadata` + `edit_design` in a room with `kind: "design"`). Never fake an editable design by publishing HTML, PDF, or images as a review card.
+
+The `introve` MCP server provides `list_authorized_rooms`, `create_upload`, `publish_artifact`, `list_feedback`, and `reply_feedback` for review rooms. The first call asks the user to sign in to introve.app in a browser and approve one room. The client renews access on its own; the connection ends only if it goes unused for 30 days or the user revokes it under 已授权 Agent / Authorized agents, and then the client asks them to approve again.
 
 ## Publishing a file
 
 1. Write the deliverable to disk first.
-2. Call `list_authorized_rooms`. The connection is approved for exactly one room; use its `id` as `roomId`.
+2. Call `list_authorized_rooms`. The connection is approved for exactly one room; verify it is a review room (`kind: "review"`) and use its `id` as `roomId`. If the connection is authorized to a `design` room instead, ask the user to reconnect (`codex mcp login introve` in Codex; `/mcp` in Claude Code) and approve a review room.
 3. When you can run shell commands (the usual case in Claude Code and Codex), send the file itself. Nothing passes through this conversation, and any deliverable type works: PDF, XLSX, CSV, images, HTML, Markdown, JSON.
    1. Call `create_upload` with `roomId` and `filename` (the file's base name, e.g. `q4-review.pdf`; it decides the file type).
    2. Run the `curl` command it returns (`windows` on Windows), with the file's path in place of `<path>`. It has the shape
