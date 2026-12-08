@@ -1,0 +1,37 @@
+{
+  "name": "introve",
+  "version": "0.4.2",
+  "description": "Publish Codex deliverables to an InTrove room for review and comments: HTML pages, PDFs, spreadsheets, images, Markdown and more.",
+  "author": {
+    "name": "InTrove"
+  },
+  "license": "MIT",
+  "keywords": [
+    "canvas",
+    "preview",
+    "artifacts",
+    "review"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "InTrove",
+    "shortDescription": "Publish deliverables to InTrove",
+    "longDescription": "Signs in to introve.app and publishes deliverables from a Codex conversation into one InTrove room you approve. Files go up with the system curl through a one-time upload address, so nothing passes through the conversation and no extra install is needed: HTML, PDF, XLSX, CSV, images, Markdown, JSON. Without a shell, small text files go through the connector directly.",
+    "developerName": "InTrove",
+    "category": "Productivity",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "Publish the report you just made to InTrove",
+      "把刚才生成的报告发布到 InTrove"
+    ],
+    "brandColor": "#4F5DF0",
+    "composerIcon": "./assets/logo.svg",
+    "logo": "./assets/logo.svg",
+    "screenshots": []
+  }
+}

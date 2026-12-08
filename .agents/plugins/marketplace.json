@@ -1,0 +1,20 @@
+{
+  "name": "introve",
+  "interface": {
+    "displayName": "InTrove"
+  },
+  "plugins": [
+    {
+      "name": "introve",
+      "source": {
+        "source": "local",
+        "path": "./plugins/trove"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

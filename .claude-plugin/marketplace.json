@@ -1,0 +1,17 @@
+{
+  "name": "introve",
+  "owner": {
+    "name": "InTrove"
+  },
+  "metadata": {
+    "description": "InTrove plugins: publish agent deliverables to introve.app for review and comments."
+  },
+  "plugins": [
+    {
+      "name": "introve",
+      "source": "./plugins/trove",
+      "description": "Publish deliverables to an InTrove room for review and comments.",
+      "category": "productivity"
+    }
+  ]
+}

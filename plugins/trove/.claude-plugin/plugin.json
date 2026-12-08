@@ -1,0 +1,24 @@
+{
+  "name": "introve",
+  "version": "0.4.2",
+  "description": "Publish deliverables from Claude Code to an InTrove room for review and comments: HTML pages, PDFs, spreadsheets, images, Markdown and more.",
+  "author": {
+    "name": "InTrove"
+  },
+  "license": "MIT",
+  "keywords": [
+    "canvas",
+    "preview",
+    "artifacts",
+    "review"
+  ],
+  "mcpServers": {
+    "introve": {
+      "type": "http",
+      "url": "https://introve.app/mcp",
+      "oauth": {
+        "clientId": "introve-claude-code"
+      }
+    }
+  }
+}

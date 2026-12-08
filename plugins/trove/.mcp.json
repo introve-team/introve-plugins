@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "introve": {
+      "type": "http",
+      "url": "https://introve.app/mcp",
+      "oauth_resource": "https://introve.app/mcp",
+      "oauth": { "client_id": "introve-codex" }
+    }
+  }
+}
