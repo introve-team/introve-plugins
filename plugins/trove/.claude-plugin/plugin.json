@@ -1,16 +1,18 @@
 {
   "name": "introve",
-  "version": "0.4.2",
-  "description": "Publish deliverables from Claude Code to an InTrove room for review and comments: HTML pages, PDFs, spreadsheets, images, Markdown and more.",
+  "version": "0.4.3",
+  "description": "Create and edit native editable design files directly on InTrove (introve.app/design) through MCP, and publish finished deliverables to a review room when explicitly asked.",
   "author": {
     "name": "InTrove"
   },
   "license": "MIT",
   "keywords": [
+    "design",
     "canvas",
-    "preview",
-    "artifacts",
-    "review"
+    "figma",
+    "editable",
+    "review",
+    "preview"
   ],
   "mcpServers": {
     "introve": {

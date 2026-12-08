@@ -4,13 +4,13 @@
     "name": "InTrove"
   },
   "metadata": {
-    "description": "InTrove plugins: publish agent deliverables to introve.app for review and comments."
+    "description": "InTrove plugins: create native editable designs on introve.app/design, and publish deliverables to review rooms when requested."
   },
   "plugins": [
     {
       "name": "introve",
       "source": "./plugins/trove",
-      "description": "Publish deliverables to an InTrove room for review and comments.",
+      "description": "Create and edit native editable design files on InTrove via MCP, and publish finished deliverables to a review room when requested.",
       "category": "productivity"
     }
   ]

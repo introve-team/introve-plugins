@@ -1,23 +1,25 @@
 {
   "name": "introve",
-  "version": "0.4.2",
-  "description": "Publish Codex deliverables to an InTrove room for review and comments: HTML pages, PDFs, spreadsheets, images, Markdown and more.",
+  "version": "0.4.3",
+  "description": "Create and edit native editable design files directly on InTrove (introve.app/design) through MCP, and publish finished deliverables to a review room when explicitly asked.",
   "author": {
     "name": "InTrove"
   },
   "license": "MIT",
   "keywords": [
+    "design",
     "canvas",
-    "preview",
-    "artifacts",
-    "review"
+    "figma",
+    "editable",
+    "review",
+    "preview"
   ],
   "skills": "./skills/",
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "InTrove",
-    "shortDescription": "Publish deliverables to InTrove",
-    "longDescription": "Signs in to introve.app and publishes deliverables from a Codex conversation into one InTrove room you approve. Files go up with the system curl through a one-time upload address, so nothing passes through the conversation and no extra install is needed: HTML, PDF, XLSX, CSV, images, Markdown, JSON. Without a shell, small text files go through the connector directly.",
+    "shortDescription": "Create editable designs on InTrove",
+    "longDescription": "Signs in to introve.app and connects Codex to one InTrove room you approve. Authorize a new or existing design file to create and edit native editable layers, layouts, components, and variables directly on the InTrove design canvas. When you explicitly ask to share or review a finished report, PDF, HTML page, or spreadsheet, authorize a review room to publish cards and act on comments.",
     "developerName": "InTrove",
     "category": "Productivity",
     "capabilities": [
@@ -26,8 +28,9 @@
       "Write"
     ],
     "defaultPrompt": [
-      "Publish the report you just made to InTrove",
-      "把刚才生成的报告发布到 InTrove"
+      "Create an editable design in my authorized InTrove design file and share the design link",
+      "用 InTrove MCP 在我授权的设计文件里生成一份原生可编辑设计稿，并给我设计链接",
+      "Publish this finished report to my authorized InTrove review room for review"
     ],
     "brandColor": "#4F5DF0",
     "composerIcon": "./assets/logo.svg",
