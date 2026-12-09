@@ -1,6 +1,6 @@
 {
   "name": "introve",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "description": "Create and edit native editable design files directly on InTrove (introve.app/design) through MCP, and publish finished deliverables to a review room when explicitly asked.",
   "author": {
     "name": "InTrove"
@@ -19,7 +19,7 @@
   "interface": {
     "displayName": "InTrove",
     "shortDescription": "Create editable designs on InTrove",
-    "longDescription": "Signs in to introve.app and connects Codex to one InTrove room you approve. Authorize a new or existing design file to create and edit native editable layers, layouts, components, and variables directly on the InTrove design canvas. When you explicitly ask to share or review a finished report, PDF, HTML page, or spreadsheet, authorize a review room to publish cards and act on comments.",
+    "longDescription": "Signs in to introve.app with isolated OAuth permissions: choose Create new design files (personal space only) to create and iteratively edit new native editable designs directly in chat, or choose Single room access to edit one existing design file or publish finished deliverables (reports, PDFs, HTML, spreadsheets) to a review room.",
     "developerName": "InTrove",
     "category": "Productivity",
     "capabilities": [
@@ -28,8 +28,8 @@
       "Write"
     ],
     "defaultPrompt": [
-      "Create an editable design in my authorized InTrove design file and share the design link",
-      "用 InTrove MCP 在我授权的设计文件里生成一份原生可编辑设计稿，并给我设计链接",
+      "Create a new editable design in InTrove and share the design link",
+      "在 InTrove 新建一份原生可编辑设计稿，完成后给我画布链接",
       "Publish this finished report to my authorized InTrove review room for review"
     ],
     "brandColor": "#4F5DF0",

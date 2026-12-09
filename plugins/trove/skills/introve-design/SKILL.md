@@ -1,27 +1,44 @@
 ---
 name: introve-design
-description: Create and edit native editable design files directly on InTrove (introve.app/design) through the introve MCP server. Use when the user asks to design, draw, generate, or revise an editable design, UI screen, card, poster, layout, or layer in InTrove (for example, "用 InTrove MCP 给我生成可编辑设计稿" or "create an editable design in InTrove"), or asks to inspect, screenshot, undo, or export HTML from a design room. Not for publishing finished reports, HTML pages, PDFs, or spreadsheets as review cards — use trove-preview only when the user explicitly asks to publish, preview, share, or review an existing file.
+description: Create and edit native editable design files directly on InTrove (introve.app/design) through the introve MCP server. Use when the user asks to design, draw, generate, or revise an editable design, UI screen, card, poster, layout, or layer in InTrove (for example, "在 InTrove 新建一份设计稿", "用 InTrove MCP 给我生成可编辑设计稿", "继续改这张画布", or "create an editable design in InTrove"), or asks to inspect, screenshot, undo, or export HTML from a design room. Not for publishing finished reports, HTML pages, PDFs, or spreadsheets as review cards — use trove-preview only when the user explicitly asks to publish, preview, share, or review an existing file.
 ---
 
 # Design on InTrove
 
-Create and revise native editable `.fig` design files directly inside an authorized InTrove **design** room (`kind: "design"`). People open the saved design at `/design?room=...`, edit any layer directly, and see new agent versions appear live.
+Create and revise native editable `.fig` design files directly on InTrove (`kind: "design"`). People open the saved design at `/design?room=...`, edit any layer directly, and see new agent versions appear live.
 
-## 1. Check room authorization first
+## 1. Check authorization and separate creating vs. editing
 
-Call `list_authorized_rooms`. An InTrove OAuth connection is authorized for one room at a time.
+Call `list_authorized_rooms` first. InTrove supports two isolated OAuth authorization modes:
 
-- Proceed only when an authorized room has `kind: "design"`.
-- If no room is authorized, or the authorized room is a `review` room (not `kind: "design"`), **stop and ask the user to connect or switch authorization**:
-  - Codex: `codex mcp login introve`
-  - Claude Code: `/mcp`
-  - On the InTrove consent page, choose **New design file** / **新建设计文件** (in personal space) or an existing **design** room (`kind: "design"`), then retry.
+1. **Create new design files (personal space only)** — `list_authorized_rooms` returns `canCreateDesign: true` and lists **only** design rooms created by this connection (never pre-existing rooms or team spaces).
+   - `rooms: []` with `canCreateDesign: true` is the **normal starting state** for a fresh connection. Do **not** stop or ask the user to reconnect.
+   - **When the user asks to create a new design**: call `create_design` with a fresh UUID v4 `requestId` and an optional short `title` (at most 80 characters).
+     - When `create_design` returns `versionId: null`, immediately write the first editable version **in the same turn** using `edit_design(roomId, requestId: <fresh UUID v4>, expectedVersionId: null, operations: ..., screenshot: true)`. You do not need an extra `get_metadata` call on a brand-new empty room.
+     - If `create_design` returns `replay: true` and a non-null `versionId`, a version already exists — use that `versionId` as `expectedVersionId` (or call `get_metadata` first) instead of passing `expectedVersionId: null`.
+   - **When the user asks to continue editing a design already created in this conversation / connection**: edit that **same `roomId`** with `edit_design` (reading current state first when needed). Do **not** call `create_design` again or create a second room.
+   - **When `create_design` fails**:
+     - `plan-rooms`: report the personal space room limit and the returned `upgradeUrl`, then stop.
+     - `rate-limited`: wait briefly and retry with the **exact same `requestId`**.
+     - `request-id-conflict`: stop and inspect `list_authorized_rooms` or confirm with the user — do **not** blindly retry with a new `requestId`.
+     - On any creation failure, **never** overwrite an existing design room and **never** fall back to `publish_artifact`.
+
+2. **Single-room authorization** — `canCreateDesign` is not `true` and `list_authorized_rooms` lists one authorized room.
+   - **When the user asks to create a new design**: do **not** overwrite the authorized existing room and do **not** fall back to `publish_artifact`. Explain that the current connection is bound to a single room and cannot create new design files, then give the exact reconnect path:
+     - Codex: `codex mcp login introve`
+     - Claude Code: `/mcp`
+     - On the InTrove consent page, choose **Create new design files (personal space only)** / **新建设计稿授权（仅限个人空间）** (click **Approve create-design access** / **批准新建设计稿授权**), then retry.
+     - Note: the single-room dropdown option **New design file** / **新建设计文件** only creates one fixed room at login and does not enable creating new designs later in chat.
+   - **When the user asks to edit the authorized room** and its `kind` is `"design"`: proceed to Step 2 and edit that `roomId` normally.
+   - **If `rooms` is empty (without `canCreateDesign: true`) or the authorized room has `kind: "review"`**: stop and ask the user to reconnect (`codex mcp login introve` in Codex; `/mcp` in Claude Code) and choose **Create new design files (personal space only)** / **新建设计稿授权（仅限个人空间）** to create new designs in chat, or **Single room access** / **单房间授权** with a `design` room to edit one existing design file.
+
 - **Never** fake a native editable design by writing HTML, PDF, or images locally and uploading them with `publish_artifact` as a review card.
 
-## 2. Read current state before editing
+## 2. Read current state before editing an existing design
 
-Call `get_metadata` with `roomId` to read the pages, variables, first page's layer tree (XML), and current `versionId`.
+When continuing work on a design that already has a saved version (or an authorized existing design room):
 
+- Call `get_metadata` with `roomId` to read the pages, variables, first page's layer tree (XML), and current `versionId`.
 - An empty design room returns `empty: true` and `versionId: null`.
 - Layers with a `key` attribute can be targeted as `"@key"` in `edit_design`.
 - When the user says "this", "the selected layer", or "here", call `get_selection` first (or pass `from: "room"` for another member's selection) instead of guessing by name; if nothing is selected, ask them to select a layer in `/design`.
@@ -33,15 +50,15 @@ Call `get_metadata` with `roomId` to read the pages, variables, first page's lay
 
 Call `edit_design` with:
 
-- `roomId`: the authorized design room ID.
+- `roomId`: the target design room ID (from `create_design` for a new file, or from `list_authorized_rooms` / earlier in the conversation when continuing edits).
 - `requestId`: a fresh UUID v4 for each distinct edit (reuse unchanged only to retry the exact same payload after a lost response).
-- `expectedVersionId`: the `versionId` from `get_metadata` (or `null` when the room is empty).
+- `expectedVersionId`: the `versionId` from `create_design` / `get_metadata` / your last `edit_design` (or `null` when writing the first version to an empty room).
 - `operations` (and optional `styles`): declarative JSON operations applied atomically.
 
 Guidelines for clean, editable output:
 
 - Prefer one `render` operation per screen or artboard: a keyed top-level `FRAME` with nested auto-layout frames (`layout`: `direction`, `gap`, `padding`, `align`; a new auto-layout frame hugs its content unless given `width`, `height`, or `sizing`). Repeating `render` with the same `key` updates only differences, removes dropped keyed children, and preserves unkeyed layers a person added.
-- Use native `TEXT`, `FRAME`, shapes, and vector layers with descriptive names and stable `key`s so every part remains selectable and editable.
+- Use native `TEXT` (set weight via `fontStyle` such as `"Regular"`, `"Medium"`, `"Semi Bold"`, `"Bold"` — not `fontWeight`), `FRAME`, shapes, and vector layers with descriptive names and stable `key`s so every part remains selectable and editable.
 - Put shared tokens in `styles`, `childDefaults`, or `variables` (with modes such as Light and Dark, bound via `"$name"`). Use `REPEAT` (`items` + `template` with `{field}`) for lists, `COMPONENT` + `INSTANCE` (overriding inner keys with `set`) for repeated elements, and `COMPONENT_SET` (`variant`, `componentProps`, `bind`, instance `properties`) for variants. `fill` and `stroke` support gradients; `effects` supports shadows and blurs.
 - Use `create_upload` **only** when the design genuinely needs an external raster image such as a photo or logo (PNG, JPEG, GIF, or WebP, up to 8 MB), then attach it in `edit_design` via `image: { asset: "<assetId>" }`. Do not call `create_upload` for pure UI/vector designs, and do not call `publish_artifact`.
 - Each `edit_design` call saves a new version visible in `/design` within seconds. Use `dryRun: true` to inspect changes without saving, or `undo_design` with a returned `versionId` to revert one version.
@@ -51,7 +68,7 @@ Guidelines for clean, editable output:
 1. Pass `screenshot: true` on `edit_design`, or call `get_screenshot`, and inspect the rendered PNG before finishing. Fix obvious overlap, clipping, contrast, or layout defects if seen.
 2. In your reply, include:
    - the saved `versionId`,
-   - the private design room link (`/design?room=...` returned by `edit_design` / `get_metadata`), and
+   - the private design room link (`/design?room=...` returned by `create_design` / `edit_design` / `get_metadata`), and
    - what you verified in the rendered screenshot.
 
 ## Exports and local `.fig` files
@@ -64,5 +81,6 @@ Guidelines for clean, editable output:
 - `version-conflict`: re-read with `get_metadata` or `get_changes` and reapply on the latest `versionId`.
 - `design-locked`: someone is currently editing in `/design`; tell the user and wait until they save or close the editing tab.
 - `operation-failed` / `invalid-operations`: nothing was saved; fix the named operation or field and retry with a fresh `requestId`.
-- Authorization or scope error: ask the user to reconnect (`codex mcp login introve` in Codex; `/mcp` in Claude Code) and approve a design room.
+- `plan-rooms` / `rate-limited` / `request-id-conflict`: follow the exact rules in Section 1; never overwrite an existing design or fall back to `publish_artifact`.
+- Authorization or scope error: ask the user to reconnect (`codex mcp login introve` in Codex; `/mcp` in Claude Code) and choose **Create new design files (personal space only)** / **新建设计稿授权（仅限个人空间）** for creating new designs, or **Single room access** / **单房间授权** for editing one specific design room.
 - Room links are private to room members. Never print access tokens, refresh tokens, upload tokens, or authorization codes.
