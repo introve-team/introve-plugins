@@ -14,7 +14,7 @@ Call `list_authorized_rooms` first. InTrove supports two isolated OAuth authoriz
 1. **Create new design files (personal space only)** — `list_authorized_rooms` returns `canCreateDesign: true` and lists **only** design rooms created by this connection (never pre-existing rooms or team spaces).
    - `rooms: []` with `canCreateDesign: true` is the **normal starting state** for a fresh connection. Do **not** stop or ask the user to reconnect.
    - **When the user asks to create a new design**: call `create_design` with a fresh UUID v4 `requestId` and an optional short `title` (at most 80 characters).
-     - When `create_design` returns `versionId: null`, immediately write the first editable version **in the same turn** using `edit_design(roomId, requestId: <fresh UUID v4>, expectedVersionId: null, operations: ..., screenshot: true)`. You do not need an extra `get_metadata` call on a brand-new empty room.
+     - Open the returned design `url` for the person right away (Section 2), then, when `create_design` returns `versionId: null`, immediately write the first editable version **in the same turn** using `edit_design(roomId, requestId: <fresh UUID v4>, expectedVersionId: null, operations: ..., screenshot: true)` (a screen with several sections may take two or three calls, see Section 4). You do not need an extra `get_metadata` call on a brand-new empty room.
      - If `create_design` returns `replay: true` and a non-null `versionId`, a version already exists — use that `versionId` as `expectedVersionId` (or call `get_metadata` first) instead of passing `expectedVersionId: null`.
    - **When the user asks to continue editing a design already created in this conversation / connection**: edit that **same `roomId`** with `edit_design` (reading current state first when needed). Do **not** call `create_design` again or create a second room.
    - **When `create_design` fails**:
@@ -29,12 +29,22 @@ Call `list_authorized_rooms` first. InTrove supports two isolated OAuth authoriz
      - Claude Code: `/mcp`
      - On the InTrove consent page, choose **Create new design files (personal space only)** / **新建设计稿授权（仅限个人空间）** (click **Approve create-design access** / **批准新建设计稿授权**), then retry.
      - Note: the single-room dropdown option **New design file** / **新建设计文件** only creates one fixed room at login and does not enable creating new designs later in chat.
-   - **When the user asks to edit the authorized room** and its `kind` is `"design"`: proceed to Step 2 and edit that `roomId` normally.
+   - **When the user asks to edit the authorized room** and its `kind` is `"design"`: open it for the person (Section 2), read its current state (Section 3) and edit that `roomId` normally.
    - **If `rooms` is empty (without `canCreateDesign: true`) or the authorized room has `kind: "review"`**: stop and ask the user to reconnect (`codex mcp login introve` in Codex; `/mcp` in Claude Code) and choose **Create new design files (personal space only)** / **新建设计稿授权（仅限个人空间）** to create new designs in chat, or **Single room access** / **单房间授权** with a `design` room to edit one existing design file.
 
 - **Never** fake a native editable design by writing HTML, PDF, or images locally and uploading them with `publish_artifact` as a review card.
 
-## 2. Read current state before editing an existing design
+## 2. Open the design page so the person watches it build
+
+An open design page shows each version `edit_design` saves within seconds, without reloading. Open it **before** the first `edit_design` of a new design, so the person sees it fill in rather than only the finished result, and before editing an existing design they are not already looking at:
+
+- If your client can show web pages (for example a built-in browser or web view in the Codex app, ChatGPT, or the Claude desktop app), open the design `url` there, next to the conversation.
+- Otherwise, when you can run shell commands on the person's own computer, open it in their default browser: `open "<url>"` on macOS, `xdg-open "<url>"` on Linux, `start "" "<url>"` on Windows.
+- When neither works (for example in a cloud or remote session, where a shell command cannot reach their browser), send the link in a message before you start editing, so they can open it themselves.
+
+Open each room once per conversation: the page updates itself, so do not open it again after every edit. The link is private to room members; if the page asks the person to sign in, wait for them to sign in there, because it then comes back to the design. Watching never blocks you. Changing something in the page does: while they edit, `edit_design` is refused with `design-locked` (see Error handling).
+
+## 3. Read current state before editing an existing design
 
 When continuing work on a design that already has a saved version (or an authorized existing design room):
 
@@ -46,7 +56,7 @@ When continuing work on a design that already has a saved version (or an authori
 - A layer link's `node-id=12-34` maps to `nodeId: "12:34"`.
 - When returning to a design after user edits, call `get_changes` with the last `versionId` you know instead of re-reading the entire page.
 
-## 3. Write native editable layers with `edit_design`
+## 4. Write native editable layers with `edit_design`
 
 Call `edit_design` with:
 
@@ -61,9 +71,10 @@ Guidelines for clean, editable output:
 - Use native `TEXT` (set weight via `fontStyle` such as `"Regular"`, `"Medium"`, `"Semi Bold"`, `"Bold"` — not `fontWeight`), `FRAME`, shapes, and vector layers with descriptive names and stable `key`s so every part remains selectable and editable.
 - Put shared tokens in `styles`, `childDefaults`, or `variables` (with modes such as Light and Dark, bound via `"$name"`). Use `REPEAT` (`items` + `template` with `{field}`) for lists, `COMPONENT` + `INSTANCE` (overriding inner keys with `set`) for repeated elements, and `COMPONENT_SET` (`variant`, `componentProps`, `bind`, instance `properties`) for variants. `fill` and `stroke` support gradients; `effects` supports shadows and blurs.
 - Use `create_upload` **only** when the design genuinely needs an external raster image such as a photo or logo (PNG, JPEG, GIF, or WebP, up to 8 MB), then attach it in `edit_design` via `image: { asset: "<assetId>" }`. Do not call `create_upload` for pure UI/vector designs, and do not call `publish_artifact`.
+- The open page changes once per saved version, so one big `render` makes a new design appear all at once. For a screen with several sections, build it in two or three `edit_design` calls: first the keyed top-level frame and its section frames with layout, then each section's content, by `render` on the same keys. Pass `screenshot: true` only on the last call, and send each call the `versionId` the previous one returned as its `expectedVersionId`. A small edit stays one call.
 - Each `edit_design` call saves a new version visible in `/design` within seconds. Use `dryRun: true` to inspect changes without saving, or `undo_design` with a returned `versionId` to revert one version.
 
-## 4. Verify render and report
+## 5. Verify render and report
 
 1. Pass `screenshot: true` on `edit_design`, or call `get_screenshot`, and inspect the rendered PNG before finishing. Fix obvious overlap, clipping, contrast, or layout defects if seen.
 2. In your reply, include:
