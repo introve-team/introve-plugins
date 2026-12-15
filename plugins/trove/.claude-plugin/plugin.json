@@ -1,7 +1,7 @@
 {
   "name": "introve",
-  "version": "0.4.7",
-  "description": "Create and edit native editable design files directly on InTrove (introve.app/design) through MCP, and publish finished deliverables to a review room when explicitly asked.",
+  "version": "0.4.8",
+  "description": "Create editable designs in your personal space, edit designs in personal and team rooms, and publish finished files for review when explicitly requested.",
   "author": {
     "name": "InTrove"
   },

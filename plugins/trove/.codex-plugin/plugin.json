@@ -1,7 +1,7 @@
 {
   "name": "introve",
-  "version": "0.4.7",
-  "description": "Create and edit native editable design files directly on InTrove (introve.app/design) through MCP, and publish finished deliverables to a review room when explicitly asked.",
+  "version": "0.4.8",
+  "description": "Create editable designs in your personal space, edit designs in personal and team rooms, and publish finished files for review when explicitly requested.",
   "author": {
     "name": "InTrove"
   },
@@ -19,7 +19,7 @@
   "interface": {
     "displayName": "InTrove",
     "shortDescription": "Create editable designs on InTrove",
-    "longDescription": "Signs in to introve.app with isolated OAuth permissions: choose Create new design files (personal space only) to create and iteratively edit new native editable designs directly in chat, or choose Single room access to edit one existing design file or publish finished deliverables (reports, PDFs, HTML, spreadsheets) to a review room.",
+    "longDescription": "Choose Authorize access to use all current and future personal and team rooms you can edit. Create new designs in your personal space, update existing files, and publish deliverables to review rooms. Choose Limit access for a single room or only designs created by this connection.",
     "developerName": "InTrove",
     "category": "Productivity",
     "capabilities": [

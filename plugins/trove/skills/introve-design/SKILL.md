@@ -9,10 +9,10 @@ Create and revise native editable `.fig` design files directly on InTrove (`kind
 
 ## 1. Check authorization and separate creating vs. editing
 
-Call `list_authorized_rooms` first. InTrove supports two isolated OAuth authorization modes:
+Call `list_authorized_rooms` first. **Authorize access** / **一键授权** covers all current and future personal and team rooms the user can edit. **Limit access** / **限制访问范围** offers one room or just designs created by this connection. Older grants retain their limits. Use the tools actually offered by the server and the current `list_authorized_rooms` result. The flag `canCreateDesign: true` indicates creation capability only. It does not identify the grant or exclude review rooms.
 
-1. **Create new design files (personal space only)** — `list_authorized_rooms` returns `canCreateDesign: true` and lists **only** design rooms created by this connection (never pre-existing rooms or team spaces).
-   - `rooms: []` with `canCreateDesign: true` is the **normal starting state** for a fresh connection. Do **not** stop or ask the user to reconnect.
+1. **New design**. When `canCreateDesign: true` and `create_design` is available, create in the personal space, even if the list already contains designs or review rooms.
+   - `rooms: []` with `canCreateDesign: true` is valid even when no designs exist. Do **not** stop or ask the user to reconnect.
    - **When the user asks to create a new design**: call `create_design` with a fresh UUID v4 `requestId` and an optional short `title` (at most 80 characters).
      - Open the returned design `url` for the person right away (Section 2), then, when `create_design` returns `versionId: null`, immediately write the first editable version **in the same turn** using `edit_design(roomId, requestId: <fresh UUID v4>, expectedVersionId: null, operations: ..., screenshot: true)` (a screen with several sections may take two or three calls, see Section 4). You do not need an extra `get_metadata` call on a brand-new empty room.
      - If `create_design` returns `replay: true` and a non-null `versionId`, a version already exists — use that `versionId` as `expectedVersionId` (or call `get_metadata` first) instead of passing `expectedVersionId: null`.
@@ -22,15 +22,9 @@ Call `list_authorized_rooms` first. InTrove supports two isolated OAuth authoriz
      - `rate-limited`: wait briefly and retry with the **exact same `requestId`**.
      - `request-id-conflict`: stop and inspect `list_authorized_rooms` or confirm with the user — do **not** blindly retry with a new `requestId`.
      - On any creation failure, **never** overwrite an existing design room and **never** fall back to `publish_artifact`.
+   - If creation is unavailable, explain that the connection cannot create designs. Reconnect as described below. Under **Limit access**, **Create new design files (personal space only)** / **新建设计稿授权（仅限个人空间）** also permits creation. The single-room dropdown creates at most one file during approval.
 
-2. **Single-room authorization** — `canCreateDesign` is not `true` and `list_authorized_rooms` lists one authorized room.
-   - **When the user asks to create a new design**: do **not** overwrite the authorized existing room and do **not** fall back to `publish_artifact`. Explain that the current connection is bound to a single room and cannot create new design files, then give the exact reconnect path:
-     - Codex: `codex mcp login introve`
-     - Claude Code: `/mcp`
-     - On the InTrove consent page, choose **Create new design files (personal space only)** / **新建设计稿授权（仅限个人空间）** (click **Approve create-design access** / **批准新建设计稿授权**), then retry.
-     - Note: the single-room dropdown option **New design file** / **新建设计文件** only creates one fixed room at login and does not enable creating new designs later in chat.
-   - **When the user asks to edit the authorized room** and its `kind` is `"design"`: open it for the person (Section 2), read its current state (Section 3) and edit that `roomId` normally.
-   - **If `rooms` is empty (without `canCreateDesign: true`) or the authorized room has `kind: "review"`**: stop and ask the user to reconnect (`codex mcp login introve` in Codex; `/mcp` in Claude Code) and choose **Create new design files (personal space only)** / **新建设计稿授权（仅限个人空间）** to create new designs in chat, or **Single room access** / **单房间授权** with a `design` room to edit one existing design file.
+2. **Existing design**. Match the user's link or current `roomId` against rooms of `kind: "design"`. Otherwise match the requested workspace and title. If the user supplied an ID that is missing, stop and check access. If ambiguous, ask which workspace or link before reading or editing. Never choose the first room by position. Open the selected design (Section 2), read its current state (Section 3) and edit that same ID. You can edit an authorized design without creation rights. If the target is missing, do not create a replacement.
 
 - **Never** fake a native editable design by writing HTML, PDF, or images locally and uploading them with `publish_artifact` as a review card.
 
@@ -94,5 +88,5 @@ Guidelines for clean, editable output:
 - `design-locked`: someone is currently editing in `/design`; wait for their changes to save and the edit lease to clear. Leave the page open. Read the latest version before continuing.
 - `operation-failed` / `invalid-operations`: nothing was saved; fix the named operation or field and retry with a fresh `requestId`.
 - `plan-rooms` / `rate-limited` / `request-id-conflict`: follow the exact rules in Section 1; never overwrite an existing design or fall back to `publish_artifact`.
-- Authorization or scope error: ask the user to reconnect (`codex mcp login introve` in Codex; `/mcp` in Claude Code) and choose **Create new design files (personal space only)** / **新建设计稿授权（仅限个人空间）** for creating new designs, or **Single room access** / **单房间授权** for editing one specific design room.
+- On `forbidden` or a missing target, refresh `list_authorized_rooms` once and check the room ID, workspace and current edit access. Never silently switch rooms. Reconnecting cannot restore a lost team role. For an expired or revoked connection, or if the requested capability needs broader consent, reconnect via `codex mcp login introve` in Codex or `/mcp` in Claude Code. Choose **Authorize access** / **一键授权** for all editable rooms or the appropriate restricted option. If a scope is still missing, check the client's requested scopes instead of repeating login.
 - Room links are private to room members. Never print access tokens, refresh tokens, upload tokens, or authorization codes.
