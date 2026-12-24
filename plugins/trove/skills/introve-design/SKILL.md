@@ -65,11 +65,23 @@ Guidelines for clean, editable output:
 - Use native `TEXT` (set weight via `fontStyle` such as `"Regular"`, `"Medium"`, `"Semi Bold"`, `"Bold"` — not `fontWeight`), `FRAME`, shapes, and vector layers with descriptive names and stable `key`s so every part remains selectable and editable.
 - Fonts: new text is set in `PingFang SC` (every weight, no italics) unless `fontFamily` names another: `Inter` (every weight with italics), `Public Sans` (Light, Regular, Bold, Extra Bold, plus Regular and Bold italics), `Noto Sans SC`, or another Chinese system font such as `Microsoft YaHei`. Where a Chinese font is not installed, it is drawn with Noto Sans SC. For italic text, set `fontFamily: "Inter"`. Any other font is refused, and the error lists the fonts and styles you can use: pick the closest one and tell the user instead of retrying other names. `get_metadata` shows each text layer's `fontFamily`, `fontStyle` and `fontSize`. To change the font of an existing layer, `update` it with `fontFamily` (and `fontStyle`); this also works on a layer an imported file set in a font that is not available.
 - Put shared tokens in `styles`, `childDefaults`, or `variables` (with modes such as Light and Dark, bound via `"$name"`). Use `REPEAT` (`items` + `template` with `{field}`) for lists, `COMPONENT` + `INSTANCE` (overriding inner keys with `set`) for repeated elements, and `COMPONENT_SET` (`variant`, `componentProps`, `bind`, instance `properties`) for variants. `fill` and `stroke` support gradients; `effects` supports shadows and blurs.
-- Use `create_upload` **only** when the design genuinely needs an external raster image such as a photo or logo (PNG, JPEG, GIF, or WebP, up to 8 MB), then attach it in `edit_design` via `image: { asset: "<assetId>" }`. Do not call `create_upload` for pure UI/vector designs, and do not call `publish_artifact`.
+- Flows people can click through: draw every state as its own frame on one page (form, loading, error, empty, done, dialogs) and connect them with `interactions` on the button or frame, e.g. `[{ "do": "navigate", "to": "@checkout", "transition": "push-left" }]`; `open` shows a frame as a dialog, `close` and `back` leave it, `{ "on": "delay", "delay": 800, "do": "navigate", ... }` moves on from a loading screen, and `state` switches a component to another variant. Mark form fields with `web`, e.g. `{ "as": "input", "inputType": "email", "name": "email" }` on the field's box. The result's `flow` lists what is still missing (a button that does nothing, a screen nothing leads to); fix those before you finish. The person can run the flow with "Open preview" on the design page.
+- Interactive HTML: when the user asks for a prototype, an interactive version or an HTML version, finish the canvas first, then call `create_prototype` (Section 5).
+- Responsive screens: draw the narrowest width first, in auto layout with `FILL` children. Bind gaps, padding and font sizes to variables in a `Breakpoint` collection with modes such as `Mobile`, `Tablet` and `Desktop`, then add `{ "op": "breakpoints", "nodeId": "@home", "screens": [{ "name": "Tablet", "width": 768 }, { "name": "Desktop", "width": 1280 }] }`. Each width is an instance, so one edit changes all; give a width its own `component`, with layers of the same names, only when its structure differs. `limits` sets minimum and maximum sizes.
+- Use `create_upload` **only** when the design genuinely needs an external raster image such as a photo or logo (PNG, JPEG, GIF, or WebP, up to 8 MB), then attach it in `edit_design` via `image: { asset: "<assetId>" }`. Other than that, only a prototype's HTML file is uploaded (Section 5). Do not call `create_upload` for pure UI/vector designs, and do not call `publish_artifact`.
 - The connected page can preview layers while each call runs. Only a successful save commits them. For a screen with several sections, build it in two or three `edit_design` calls: first the keyed top-level frame and its section frames with layout, then each section's content, by `render` on the same keys. Pass `screenshot: true` only on the last call, and send each call the `versionId` the previous one returned as its `expectedVersionId`. A small edit stays one call.
 - Each `edit_design` call saves a new version visible in `/design` within seconds. Use `dryRun: true` to inspect changes without saving, or `undo_design` with a returned `versionId` to revert one version.
 
-## 5. Verify render and report
+## 5. Deliver the interactive HTML with `create_prototype`
+
+A design can be delivered as the editable canvas and as a page people click through. After the screens are drawn:
+
+- **From the canvas (default)**: connect the screens with `interactions`, then call `create_prototype` with `roomId` and optionally `nodeId` (the first screen) and `name`. The page holds every screen the flow reaches, with images, fonts and scripts inside.
+- **Your own HTML**: when it needs behaviour `interactions` cannot express (custom JavaScript, charts, calculated results), write one self-contained `.html` file with scripts, styles and images inline (`fetch` and other network calls are blocked). Send it with `create_upload` (`filename: "prototype.html"`) and the returned curl command, then call `create_prototype` with that `assetId`. Still draw the same screens on the canvas; the file does not turn into layers. Never paste a large file into a tool call.
+- Fix the returned `issues` with `edit_design` and call it again. It keeps showing the version it was made from, so call it again after later edits.
+- Give the user both links: `htmlUrl` (the page) and `canvasUrl` (the canvas, with a generated prototype running). Both open for room members only. A public link is the person's to make, with the share button on the preview.
+
+## 6. Verify render and report
 
 1. Pass `screenshot: true` on `edit_design`, or call `get_screenshot`, and inspect the rendered PNG before finishing. Fix obvious overlap, clipping, contrast, or layout defects if seen.
 2. In your reply, include:
@@ -79,7 +91,7 @@ Guidelines for clean, editable output:
 
 ## Exports and local `.fig` files
 
-- To export a page or layer as standalone HTML/CSS for code implementation, call `export_design_html`.
+- To export a page or layer as standalone HTML/CSS for code implementation, call `export_design_html`. On a page too large to return it leaves embedded images out; `create_prototype` saves the complete file.
 - If the user asks for a **local `.fig` file**, distinguish the two clearly: the design saved in the room is already a native editable `.fig` file on InTrove, and the remote MCP server has **no** tool to download or export `.fig` bytes directly. Tell the user to open the returned `/design?room=...` link in their browser and download a local `.fig` copy from the design UI (`Shift + ⌘/Ctrl + S`; plain `⌘/Ctrl + S` saves a new cloud version in the room). Never claim MCP can export `.fig` directly.
 
 ## Error handling and safety
@@ -87,6 +99,7 @@ Guidelines for clean, editable output:
 - `version-conflict`: re-read with `get_metadata` or `get_changes` and reapply on the latest `versionId`.
 - `design-locked`: someone is currently editing in `/design`; wait for their changes to save and the edit lease to clear. Leave the page open. Read the latest version before continuing.
 - `operation-failed` / `invalid-operations`: nothing was saved; fix the named operation or field and retry with a fresh `requestId`.
+- `design-empty` / `no-screen` from `create_prototype`: draw at least one frame on the page first. `too-large`: the file is over the plan's limit; use smaller images. `too-many-snapshots`: ask the user to remove old ones in the design page's CSS tab.
 - `plan-rooms` / `rate-limited` / `request-id-conflict`: follow the exact rules in Section 1; never overwrite an existing design or fall back to `publish_artifact`.
 - On `forbidden` or a missing target, refresh `list_authorized_rooms` once and check the room ID, workspace and current edit access. Never silently switch rooms. Reconnecting cannot restore a lost team role. For an expired or revoked connection, or if the requested capability needs broader consent, reconnect via `codex mcp login introve` in Codex or `/mcp` in Claude Code. Choose **Authorize access** / **一键授权** for all editable rooms or the appropriate restricted option. If a scope is still missing, check the client's requested scopes instead of repeating login.
 - Room links are private to room members. Never print access tokens, refresh tokens, upload tokens, or authorization codes.
