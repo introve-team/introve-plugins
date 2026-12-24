@@ -58,7 +58,13 @@ Start a new session. The MCP endpoint remains `https://introve.app/mcp`. Follow 
 2. Ask your agent in plain language: “Create a new editable design in InTrove: a launch teaser card with a title, subtitle, and primary button, and share the link.” When creation is enabled, the agent calls `create_design` and writes the first editable version in the same turn with `edit_design`. Before it starts drawing, the agent opens the design page: in your client's built-in browser if it has one (for example the Codex app in ChatGPT, or the Claude desktop app), otherwise in your default browser, or it sends the link when it runs in the cloud. You watch the layers appear as each version is saved. Watching never blocks the agent; editing in the page while it works does (see `design-locked` below).
 3. Keep iterating in the same conversation (“Keep editing this canvas: update the headline and button label”) — the agent updates the same design file without creating a duplicate room. You can also open the returned `/design?room=…` link, select a layer, and ask: “Use `get_selection` to identify this layer, then rename just this layer to ‘Draft’.” The open canvas follows the saved version. Refresh to check that the change persisted.
 
-The design tools read layers and selections, edit with structured operations, take screenshots, export standalone HTML, and inspect or undo a saved change. Use `dryRun: true` to preview which changes would be made without saving. If the agent reports `design-locked`, save your work and close the editing tab before retrying.
+The design tools read layers and selections, edit with structured operations, take screenshots, export standalone HTML, create an interactive prototype, and inspect or undo a saved change. Use `dryRun: true` to preview which changes would be made without saving. If the agent reports `design-locked`, save your work and close the editing tab before retrying.
+
+### Get an interactive prototype
+
+Ask for one, for example “Also give me a version I can click through.” The agent calls `create_prototype` and returns two links: the editable canvas, which opens with the prototype running, and a single HTML page with images, fonts and scripts inside. When the design needs custom JavaScript, the agent can upload an HTML file it wrote instead. That page is saved with the design but does not become canvas layers.
+
+Both links open for room members only. A page keeps the version it was made from, so ask again after the design changes. To share it with someone outside the room, open the preview on the canvas and use its share button.
 
 ## Publish files for review
 
@@ -128,7 +134,13 @@ codex plugin add introve@introve
 2. 直接用自然语言对 Agent 说：「在 InTrove 新建一份设计稿，做一张带标题、副标题和主按钮的预告卡片，并给我打开链接。」已授予新建设计稿权限时，Agent 会在同一轮调用 `create_design` 并用 `edit_design` 写入首稿。开始画之前，Agent 会先打开设计页：客户端有内置浏览器（例如 ChatGPT 里的 Codex 应用、Claude 桌面版）就在里面打开，否则用默认浏览器打开，在云端运行时则把链接发给你。每保存一个版本，页面上就会出现新的图层。只是看着不会挡住 Agent；它工作时你在页面里改动则会（见下方 `design-locked`）。
 3. 同一会话里继续说「继续改这张画布，把主标题和按钮文案改一下」，Agent 会在同一个设计文件上保存新版本而不会另建画布。也可以打开返回的 `/design?room=…`，在画布里点选一个图层，再让 Agent 用 `get_selection` 定位并只改这一层。打开的画布会跟随已保存的版本，刷新后仍能看到改动。
 
-设计工具支持读取图层和选区、用结构化操作编辑、截图、导出独立 HTML、查看或撤销某次版本修改。只想看会改动什么，可以加 `dryRun: true`，不会保存。遇到 `design-locked` 时，先保存自己的工作并关闭正在编辑的标签页，再让 Agent 重试。
+设计工具支持读取图层和选区、用结构化操作编辑、截图、导出独立 HTML、生成交互稿、查看或撤销某次版本修改。只想看会改动什么，可以加 `dryRun: true`，不会保存。遇到 `design-locked` 时，先保存自己的工作并关闭正在编辑的标签页，再让 Agent 重试。
+
+### 生成交互稿
+
+直接说「再给我一份能点击的版本」。Agent 会调用 `create_prototype` 并返回两个链接：可编辑的画布（打开时自动运行交互稿），以及图片、字体和脚本都内嵌的单个 HTML 网页。需要自定义 JavaScript 时，Agent 也可以上传自己写的 HTML。它会和设计存在一起，但不会变成画布图层。
+
+两个链接都只对房间成员开放。网页固定在生成时的版本，设计改了要重新生成。要发给房间外的人，请在画布上打开预览，用其中的分享按钮。
 
 ## 发布文件供评审
 
